@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>甲鉄城のカバネリ STシミュレーター</title>
+  <style>
+    :root {
+      --bg-dark: #090a0e;
+      --panel-border: #7a602e;
+      --brass-light: #f6dc82;
+      --text-main: #f3efe4;
+      --text-muted: #9ca3af;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body {
+      margin: 0; padding: 10px 8px 32px; min-height: 100vh;
+      background-color: var(--bg-dark);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(184, 20, 38, 0.28) 0%, transparent 55%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 2px, transparent 2px, transparent 8px);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      display: flex; justify-content: center; overflow-x: hidden;
+    }
+    .app { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
+    .panel {
+      background: linear-gradient(155deg, #21242e, #111319);
+      border: 2px solid var(--panel-border); border-radius: 12px; padding: 10px 12px;
+      box-shadow: inset 0 1px 0 rgba(246, 220, 130, 0.25), 0 8px 22px rgba(0, 0, 0, 0.72);
+    }
+    .header { display: flex; justify-content: space-between; align-items: center; }
+    .title-sub { font-size: 10px; letter-spacing: 0.22em; color: var(--brass-light); font-weight: 700; }
+    .title-main { margin: 0; font-size: 18px; font-weight: 900; color: #fff; }
+    .mini-btn { background: #1a1d25; color: var(--brass-light); border: 1px solid #8c6f32; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .eye-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+    .eye-badge { border-radius: 10px; border: 2px solid #3c404f; background: #12141a; text-align: center; padding: 7px 4px; }
+    .eye-badge.match { border-color: #facc15; background: #422006; }
+    .eye-badge.super { border-color: #ff2e46; background: linear-gradient(120deg, #dc2626, #f59e0b, #a855f7); }
+    .eye-badge .name { font-size: 17px; font-weight: 900; }
+    .eye-badge .state-tag { display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 99px; background: #2c303a; color: #e5e7eb; margin-top: 2px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+    .stat-box { background: rgba(0,0,0,0.55); border: 1px solid #3c3f4c; border-radius: 8px; padding: 6px 4px; text-align: center; }
+    .stat-label { font-size: 10px; color: var(--text-muted); }
+    .stat-val { font-size: 15px; font-weight: 900; color: #fff; margin-top: 2px; }
+    .stat-val.gold { color: var(--brass-light); }
+    .effect-banner {
+      border-radius: 10px; padding: 8px 10px; text-align: center; font-weight: 900; font-size: 14px;
+      background: #14161c; border: 2px solid #44495a; min-height: 40px; display: flex; align-items: center; justify-content: center;
+    }
+    .effect-banner.weak { border-color: #38bdf8; color: #e0f2fe; background: rgba(14,165,233,0.28); }
+    .effect-banner.strong { border-color: #ff2e46; color: #fff; background: rgba(220,38,38,0.45); }
+    .effect-banner.gold { border-color: #facc15; color: #1c1002; background: linear-gradient(90deg, #b45309, #facc15, #b45309); }
+    .effect-banner.purple { border-color: #c084fc; color: #fff; background: linear-gradient(90deg, #581c87, #a855f7, #581c87); }
+    .reels-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .reel-win {
+      height: 120px; border-radius: 10px; border: 3px solid #8c6f32;
+      background: linear-gradient(180deg, #060709, #292d38 50%, #060709);
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .reel-symbol { font-size: 26px; font-weight: 900; }
+    .reel-win.spinning .reel-symbol { opacity: 0.55; letter-spacing: 0.3em; }
+    .stop-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .btn-stop { padding: 11px 4px; border-radius: 10px; border: 2px solid #6b5a34; background: #1d2028; color: #9ca3af; font-weight: 900; cursor: pointer; }
+    .btn-stop.ready { background: linear-gradient(180deg, #f59e0b, #b45309); border-color: #fef08a; color: #140d02; }
+    .lever-row { display: grid; grid-template-columns: 3fr 1fr; gap: 8px; margin-top: 8px; }
+    .btn-lever { padding: 13px 8px; border-radius: 12px; border: 2px solid var(--brass-light); background: linear-gradient(180deg, #e11d48, #881337); color: #fff; font-size: 16px; font-weight: 900; cursor: pointer; }
+    .btn-auto { border-radius: 12px; border: 2px solid #52586b; background: #1a1d26; color: #d1d5db; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .btn-auto.active { border-color: #facc15; color: #fef08a; background: #422006; }
+    .msg-box { margin-top: 8px; background: rgba(0,0,0,0.65); border: 1px solid #3c404f; border-radius: 8px; padding: 8px; font-size: 12px; text-align: center; color: #fef3c7; }
+    .attack-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+    .attack-cell { background: rgba(0,0,0,0.45); border: 1px solid #3a3e4d; border-radius: 7px; padding: 5px; text-align: center; font-size: 11px; }
+    .log-box { height: 130px; overflow-y: auto; background: rgba(0,0,0,0.65); border: 1px solid #2e323f; border-radius: 8px; padding: 7px 9px; font-size: 11px; }
+    .blackout-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.94); display: none; align-items: center; justify-content: center;
+      flex-direction: column; z-index: 95; pointer-events: none;
+    }
+    .blackout-overlay.active { display: flex; }
+    .rokkon-text { font-size: clamp(40px, 11vw, 76px); font-weight: 900; letter-spacing: 0.22em; color: #fff; text-shadow: 0 0 24px #ff2e46; border-top: 3px solid var(--brass-light); border-bottom: 3px solid var(--brass-light); padding: 8px 24px; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.86); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+    .modal-bg.open { display: flex; }
+    .modal-card { width: 100%; max-width: 380px; background: #161922; border: 2px solid var(--brass-light); border-radius: 14px; padding: 20px; text-align: center; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="blackoutLayer" class="blackout-overlay"><div class="rokkon-text">六根清浄</div></div>
+  <div class="app">
+    <div class="header">
+      <div><div class="title-sub">KABANERI ST</div><h1 class="title-main">甲鉄城のカバネリ ST</h1></div>
+      <div style="display:flex;gap:6px;">
+        <button id="soundToggleBtn" class="mini-btn" type="button">🔊 音ON</button>
+        <button id="resetTopBtn" class="mini-btn" type="button">↺ リセット</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:#f6dc82;font-weight:700;">
+        <span>現在のチャンス目状況</span><span id="targetSummaryText">対応: 2個</span>
+      </div>
+      <div class="eye-grid">
+        <div id="eyeBadge0" class="eye-badge"><div class="name">無名</div><div id="eyeState0" class="state-tag">非対応</div></div>
+        <div id="eyeBadge1" class="eye-badge"><div class="name">来栖</div><div id="eyeState1" class="state-tag">非対応</div></div>
+        <div id="eyeBadge2" class="eye-badge"><div class="name">生駒</div><div id="eyeState2" class="state-tag">非対応</div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-label">モード</div><div id="modeVal" class="stat-val gold">通常ST</div></div>
+        <div class="stat-box"><div id="gamesLabel" class="stat-label">残りST</div><div id="gamesVal" class="stat-val">25G</div></div>
+        <div class="stat-box"><div class="stat-label">ST回数</div><div id="stCountVal" class="stat-val">1回</div></div>
+        <div class="stat-box"><div class="stat-label">獲得枚数</div><div id="medalsVal" class="stat-val gold">110.0枚</div></div>
+      </div>
+      <div style="font-size:11px;color:#d8b4fe;display:flex;justify-content:space-between;">
+        <span>黒血漿: <strong id="kuroVal" style="color:#fff;">7</strong> pt</span>
+        <span id="kuroBonusVal">到達+0</span>
+      </div>
+    </div>
+
+    <div id="effectBanner" class="effect-banner">無演出（レバーONで開始）</div>
+
+    <div class="panel">
+      <div class="reels-row">
+        <div id="reelWin0" class="reel-win"><div id="reelSym0" class="reel-symbol">無名</div></div>
+        <div id="reelWin1" class="reel-win"><div id="reelSym1" class="reel-symbol">来栖</div></div>
+        <div id="reelWin2" class="reel-win"><div id="reelSym2" class="reel-symbol">生駒</div></div>
+      </div>
+      <div class="stop-row">
+        <button id="stopBtn0" class="btn-stop" type="button" disabled>STOP 左</button>
+        <button id="stopBtn1" class="btn-stop" type="button" disabled>STOP 中</button>
+        <button id="stopBtn2" class="btn-stop" type="button" disabled>STOP 右</button>
+      </div>
+      <div class="lever-row">
+        <button id="leverBtn" class="btn-lever" type="button">🔥 レバーON (Space)</button>
+        <button id="autoBtn" class="btn-auto" type="button">オート<br>OFF</button>
+      </div>
+      <div id="msgBox" class="msg-box">レバーONで開始</div>
+    </div>
+
+    <div id="attackPanel" class="panel hidden">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#f6dc82;font-weight:800;">
+        <span id="attackTitle">カバネリアタック</span><span id="attackTotalText">合計: 0枚</span>
+      </div>
+      <div id="attackGrid" class="attack-grid"></div>
+    </div>
+
+    <div class="panel"><div id="logBox" class="log-box"></div></div>
+  </div>
+
+  <div id="endModal" class="modal-bg">
+    <div class="modal-card">
+      <h2 style="margin:0;color:#f6dc82;">ST 終了</h2>
+      <p id="endSummary" style="margin:12px 0 16px;font-size:14px;"></p>
+      <button id="replayBtn" class="btn-lever" type="button" style="width:100%;">もう一度遊ぶ</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const REEL_NAMES = ['無名', '来栖', '生駒'];
+      const REEL_KEYS = ['mumei', 'kurusu', 'ikoma'];
+      const el = {
+        blackout: document.getElementById('blackoutLayer'),
+        soundBtn: document.getElementById('soundToggleBtn'),
+        resetBtn: document.getElementById('resetTopBtn'),
+        targetSummary: document.getElementById('targetSummaryText'),
+        eyeBadges: [0,1,2].map(i => document.getElementById('eyeBadge'+i)),
+        eyeStates: [0,1,2].map(i => document.getElementById('eyeState'+i)),
+        modeVal: document.getElementById('modeVal'),
+        gamesLabel: document.getElementById('gamesLabel'),
+        gamesVal: document.getElementById('gamesVal'),
+        stCountVal: document.getElementById('stCountVal'),
+        medalsVal: document.getElementById('medalsVal'),
+        kuroVal: document.getElementById('kuroVal'),
+        kuroBonusVal: document.getElementById('kuroBonusVal'),
+        banner: document.getElementById('effectBanner'),
+        reelWins: [0,1,2].map(i => document.getElementById('reelWin'+i)),
+        reelSyms: [0,1,2].map(i => document.getElementById('reelSym'+i)),
+        stopBtns: [0,1,2].map(i => document.getElementById('stopBtn'+i)),
+        leverBtn: document.getElementById('leverBtn'),
+        autoBtn: document.getElementById('autoBtn'),
+        msgBox: document.getElementById('msgBox'),
+        attackPanel: document.getElementById('attackPanel'),
+        attackTitle: document.getElementById('attackTitle'),
+        attackTotalText: document.getElementById('attackTotalText'),
+        attackGrid: document.getElementById('attackGrid'),
+        logBox: document.getElementById('logBox'),
+        endModal: document.getElementById('endModal'),
+        endSummary: document.getElementById('endSummary'),
+        replayBtn: document.getElementById('replayBtn')
+      };
+
+      let audioCtx = null, soundOn = true;
+      function kyuin() {
+        if (!soundOn) return;
+        try {
+          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(920, now);
+          osc.frequency.exponentialRampToValueAtTime(3400, now + 0.22);
+          osc.frequency.exponentialRampToValueAtTime(2750, now + 0.95);
+          g.gain.setValueAtTime(0.2, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+          osc.connect(g); g.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 1.02);
+        } catch (e) {}
+      }
+
+      const state = {
+        phase: 'st', stMode: 'normal', stGamesLeft: 25, stCount: 1,
+        medals: 110.0, kuroPoints: 7, lastMilestones: 2,
+        nextEndingThreshold: 2240, madnessEpisodeUsed: false,
+        targets: { mumei: 0, kurusu: 0, ikoma: 0 },
+        promotedSuperKeys: new Set(),
+        spinning: false, stopped: [true, true, true], stoppedCount: 0, pending: null,
+        zenchoLeft: 0, zenchoWin: false, zenchoRevival: false, zenchoTriggerEye: null,
+        waitingRevival: false, kakuseiWin: false, kakuseiEye: null,
+        attackTotalGames: 4, attackIndex: 0, attackTotalMedals: 0, attackIsSuper: false, attackResults: [],
+        homuraGamesLeft: 0, auto: false, autoTimer: null
+      };
+
+      function log(msg) {
+        const d = document.createElement('div');
+        d.textContent = msg;
+        el.logBox.prepend(d);
+      }
+      function setBanner(text, cls = '') {
+        el.banner.textContent = text;
+        el.banner.className = 'effect-banner' + (cls ? ' ' + cls : '');
+      }
+      function showRokkon() {
+        el.blackout.classList.add('active');
+        kyuin();
+        setTimeout(() => el.blackout.classList.remove('active'), 1400);
+      }
+      function addMedals(d) { state.medals = Math.max(0, Math.round((state.medals + d) * 10) / 10); }
+      function rollKuro(trials) {
+        let g = 0;
+        for (let i = 0; i < trials; i++) if (Math.random() < 0.13) g++;
+        return g;
+      }
+
+      function assignInitialTargets() {
+        const idx = [0, 1, 2].sort(() => Math.random() - 0.5);
+        state.targets = { mumei: 0, kurusu: 0, ikoma: 0 };
+        state.targets[REEL_KEYS[idx[0]]] = 1;
+        state.targets[REEL_KEYS[idx[1]]] = 1;
+        state.lastMilestones = 2;
+        updateUI();
+      }
+
+      function applyBonusTargetsFromKuro(gained, extra = 0) {
+        const prev = state.kuroPoints;
+        const next = prev + gained + extra;
+        const milestones = Math.max(0, Math.floor(next / 10) - Math.floor(prev / 10));
+        state.kuroPoints = next;
+        state.lastMilestones = milestones;
+        state.targets = { mumei: 0, kurusu: 0, ikoma: 0 };
+        const idx = [0, 1, 2].sort(() => Math.random() - 0.5);
+        const count = Math.min(3, milestones);
+        for (let i = 0; i < count; i++) state.targets[REEL_KEYS[idx[i]]] = 1;
+        const superCount = milestones >= 6 ? 3 : milestones === 5 ? 2 : milestones === 4 ? 1 : 0;
+        if (superCount > 0) {
+          const order = [...REEL_KEYS].sort((a, b) => state.targets[b] - state.targets[a]);
+          for (let i = 0; i < Math.min(3, superCount); i++) state.targets[order[i]] = 2;
+        }
+        state.promotedSuperKeys.forEach(k => { if (state.targets[k] >= 1) state.targets[k] = 2; });
+        state.promotedSuperKeys.clear();
+        if (state.stMode === 'shinkageyuki' || state.stMode === 'urakageyuki') {
+          REEL_KEYS.forEach(k => { if (state.targets[k] >= 1) state.targets[k] = 2; });
+        }
+        log(`黒血漿 ${prev}→${next}pt / 到達${milestones}回 → 対応${count}個`);
+        updateUI();
+        return { milestones, count };
+      }
+
+      function rollChanceEye(isAttack = false) {
+        const mul = isAttack ? 1.6 : 1.0;
+        const r = Math.random();
+        let acc = 0;
+        if (r < (acc += 0.04 * mul)) return { mumei: true, kurusu: false, ikoma: false, count: 1, name: '無名チャンス目' };
+        if (r < (acc += 0.02 * mul)) return { mumei: false, kurusu: true, ikoma: false, count: 1, name: '来栖チャンス目' };
+        if (r < (acc += 0.035 * mul)) return { mumei: false, kurusu: false, ikoma: true, count: 1, name: '生駒チャンス目' };
+        if (r < (acc += 0.0018)) return { mumei: true, kurusu: true, ikoma: false, count: 2, name: '複合 無名+来栖' };
+        if (r < (acc += 0.0018)) return { mumei: true, kurusu: false, ikoma: true, count: 2, name: '複合 無名+生駒' };
+        if (r < (acc += 0.0018)) return { mumei: false, kurusu: true, ikoma: true, count: 2, name: '複合 来栖+生駒' };
+        if (r < (acc += 0.0001)) return { mumei: true, kurusu: true, ikoma: true, count: 3, name: 'オールスター目' };
+        return { mumei: false, kurusu: false, ikoma: false, count: 0, name: '非チャンス目' };
+      }
+
+      function rollPresentation(eye) {
+        const r = Math.random();
+        if (eye.count === 0) return r < 0.1109 ? 'weak' : 'none';
+        if (eye.count >= 2) return 'strong';
+        return r < 0.10 ? 'none' : r < 0.80 ? 'weak' : 'strong';
+      }
+
+      function checkWin(eye, remBefore) {
+        if (eye.count === 0) return false;
+        const keys = REEL_KEYS.filter(k => eye[k]);
+        const hasSuper = keys.some(k => state.targets[k] === 2);
+        const matchCount = keys.filter(k => state.targets[k] >= 1).length;
+        if (remBefore <= 3) {
+          if (remBefore === 1) return true;
+          if (eye.count === 1 && matchCount === 0) return Math.random() < 0.5;
+          return true;
+        }
+        if (hasSuper || eye.count === 3) return true;
+        if (eye.count === 2) return matchCount >= 1 ? true : Math.random() < 0.66;
+        const k = keys[0];
+        if (state.targets[k] === 1) return Math.random() < (k === 'mumei' ? 0.60 : k === 'ikoma' ? 0.66 : 1.0);
+        return Math.random() < 0.25;
+      }
+
+      function rollTsuranuki(isSuper) {
+        const r = Math.random();
+        if (isSuper) return r < 0.40 ? 500 : r < 0.80 ? 700 : r < 0.96 ? 1000 : r < 0.996 ? 2000 : 3000;
+        return r < 0.50 ? 300 : r < 0.70 ? 500 : r < 0.90 ? 700 : r < 0.98 ? 1000 : r < 0.998 ? 2000 : 3000;
+      }
+
+      function rollAttackReward(eye) {
+        if (eye.count === 0) return { medals: 50, label: '50枚' };
+        const keys = REEL_KEYS.filter(k => eye[k]);
+        const hasSuper = keys.some(k => state.targets[k] === 2);
+        const matchCount = keys.filter(k => state.targets[k] >= 1).length;
+        const r = Math.random();
+        if (eye.count === 3) { const m = rollTsuranuki(true); return { medals: m, label: `超貫き${m}枚` }; }
+        if (eye.count === 2) {
+          if (hasSuper) { const m = rollTsuranuki(true); return { medals: m, label: `超貫き${m}枚` }; }
+          if (matchCount === 2) { const m = rollTsuranuki(false); return { medals: m, label: `貫き${m}枚` }; }
+          if (matchCount === 1) return r < 0.5 ? { medals: 250, label: '250枚' } : (() => { const m = rollTsuranuki(false); return { medals: m, label: `貫き${m}枚` }; })();
+          return r < 0.6 ? { medals: 200, label: '200枚' } : r < 0.95 ? { medals: 250, label: '250枚' } : (() => { const m = rollTsuranuki(false); return { medals: m, label: `貫き${m}枚` }; })();
+        }
+        if (hasSuper) { const m = rollTsuranuki(false); return { medals: m, label: `貫き${m}枚` }; }
+        if (matchCount === 1) return r < 0.7 ? { medals: 150, label: '150枚' } : r < 0.9 ? { medals: 200, label: '200枚' } : r < 0.99 ? { medals: 250, label: '250枚' } : (() => { const m = rollTsuranuki(false); return { medals: m, label: `貫き${m}枚` }; })();
+        return r < 0.8 ? { medals: 100, label: '100枚' } : { medals: 150, label: '150枚' };
+      }
+
+      function checkEnding() {
+        if (state.medals >= state.nextEndingThreshold) {
+          while (state.medals >= state.nextEndingThreshold) state.nextEndingThreshold += 2400;
+          triggerEpisode(true);
+          return true;
+        }
+        return false;
+      }
+
+      function triggerEpisode(isEnding) {
+        showRokkon();
+        if (!isEnding) state.madnessEpisodeUsed = true;
+        addMedals(140);
+        applyBonusTargetsFromKuro(rollKuro(20), 0);
+        const r = Math.random();
+        let homuraG = r < 0.70 ? 0 : r < 0.85 ? 3 : r < 0.95 ? 5 : 10;
+        if (isEnding) homuraG += 3;
+        setBanner(`👑 ${isEnding ? 'エンディングボーナス' : '狂気の復讐者'} (+140枚)`, 'gold');
+        if (homuraG > 0) { state.phase = 'homura'; state.homuraGamesLeft = homuraG; }
+        else startNextST('kageyuki', false);
+        updateUI();
+      }
+
+      function startNextST(mode = null, resetTargets = true) {
+        if (mode) state.stMode = mode;
+        state.stGamesLeft = 25; state.stCount++; state.phase = 'st';
+        state.zenchoLeft = 0; state.zenchoWin = false; state.zenchoRevival = false; state.waitingRevival = false;
+        if (resetTargets) assignInitialTargets();
+        updateUI();
+      }
+
+      function handleBonusWin(triggerEye) {
+        if (triggerEye && triggerEye.count === 3) {
+          addMedals(210);
+          applyBonusTargetsFromKuro(rollKuro(90), state.stMode !== 'normal' ? 10 : 0);
+          setBanner('🌟 スペシャルボーナス (+210枚)', 'gold');
+          if (!checkEnding()) startNextST(null, false);
+          return;
+        }
+        if (!state.madnessEpisodeUsed) {
+          const p = state.medals >= 1000 ? 1 : state.medals >= 950 ? 0.9 : state.medals >= 900 ? 0.4 : 0;
+          if (p > 0 && Math.random() < p) { triggerEpisode(false); return; }
+        }
+        let upRate = 0;
+        if (triggerEye && triggerEye.count > 0) {
+          const keys = REEL_KEYS.filter(k => triggerEye[k]);
+          const matched = keys.filter(k => state.targets[k] >= 1).length;
+          if (triggerEye.count === 1) upRate = matched >= 1 ? 0.02 : 0.0;
+          else if (triggerEye.count === 2) upRate = matched === 2 ? 0.10 : matched === 1 ? 0.05 : 0.03;
+        }
+        state.attackIsSuper = Math.random() < upRate;
+        state.attackTotalGames = state.attackIsSuper ? 6 : 4;
+        state.attackIndex = 0; state.attackTotalMedals = 0; state.attackResults = [];
+        state.promotedSuperKeys.forEach(k => { if (state.targets[k] >= 1) state.targets[k] = 2; });
+        state.promotedSuperKeys.clear();
+        if (state.attackIsSuper) state.targets[REEL_KEYS[Math.floor(Math.random() * 3)]] = 2;
+        state.phase = 'attack';
+        el.attackPanel.classList.remove('hidden');
+        renderAttack();
+        updateUI();
+      }
+
+      function renderAttack() {
+        el.attackTitle.textContent = state.attackIsSuper ? '超カバネリアタック (6G)' : 'カバネリアタック (4G)';
+        el.attackTotalText.textContent = `合計: ${state.attackTotalMedals}枚`;
+        el.attackGrid.innerHTML = '';
+        for (let i = 0; i < state.attackTotalGames; i++) {
+          const r = state.attackResults[i];
+          const d = document.createElement('div');
+          d.className = 'attack-cell';
+          d.textContent = r ? `${i+1}G: ${r.label}` : `${i+1}G: ---`;
+          el.attackGrid.appendChild(d);
+        }
+      }
+
+      function onLever() {
+        if (state.spinning || state.phase === 'end') return;
+        if (state.waitingRevival) {
+          state.pending = { type: 'revival' }; setBanner('無演出', '');
+        } else if (state.phase === 'kakusei_reveal') {
+          state.pending = { type: 'kakusei_reveal' }; setBanner('覚醒ジャッジ', 'strong');
+        } else if (state.phase === 'attack') {
+          const eye = rollChanceEye(true), reward = rollAttackReward(eye), pres = rollPresentation(eye);
+          const presLabel = pres === 'strong' ? '強演出' : pres === 'weak' ? '弱演出' : '無演出';
+          state.pending = { type: 'attack', eye, reward, pres, presLabel };
+          setBanner(`${presLabel}（アタック ${state.attackIndex+1}G）`, pres);
+        } else if (state.phase === 'homura') {
+          state.pending = { type: 'homura', eye: rollChanceEye(false) };
+          setBanner(`復讐の焔 残り${state.homuraGamesLeft}G`, 'purple');
+        } else {
+          addMedals(state.stMode === 'urakageyuki' ? 8.0 : -1.5);
+          if (checkEnding()) return;
+          const remBefore = state.stGamesLeft;
+          if (state.phase === 'st') state.stGamesLeft = Math.max(0, state.stGamesLeft - 1);
+          const eye = rollChanceEye(false), pres = rollPresentation(eye), win = checkWin(eye, remBefore);
+          state.pending = { type: state.phase, eye, pres, win, remBefore };
+          setBanner(pres === 'strong' ? '強演出' : pres === 'weak' ? '弱演出' : '無演出', pres);
+        }
+        state.spinning = true; state.stopped = [false, false, false]; state.stoppedCount = 0;
+        for (let i = 0; i < 3; i++) { el.reelWins[i].classList.add('spinning'); el.stopBtns[i].disabled = false; el.stopBtns[i].classList.add('ready'); }
+        el.leverBtn.disabled = true;
+      }
+
+      function onStop(i) {
+        if (!state.spinning || state.stopped[i]) return;
+        state.stopped[i] = true; state.stoppedCount++;
+        el.reelWins[i].classList.remove('spinning'); el.stopBtns[i].disabled = true; el.stopBtns[i].classList.remove('ready');
+        const p = state.pending;
+        if (p.type === 'revival' && state.stoppedCount === 1) {
+          state.waitingRevival = false; state.spinning = false; el.leverBtn.disabled = false;
+          for (let k = 0; k < 3; k++) { el.reelWins[k].classList.remove('spinning'); el.stopBtns[k].disabled = true; el.stopBtns[k].classList.remove('ready'); el.reelSyms[k].textContent = REEL_NAMES[k]; }
+          showRokkon(); handleBonusWin(state.zenchoTriggerEye); return;
+        }
+        const eye = p && p.eye ? p.eye : { count: 0 };
+        el.reelSyms[i].textContent = eye[REEL_KEYS[i]] ? REEL_NAMES[i] : '鉄';
+        if (state.stoppedCount === 3) { state.spinning = false; el.leverBtn.disabled = false; resolveSpin(p); updateUI(); }
+      }
+
+      function resolveSpin(p) {
+        if (p.type === 'kakusei_reveal') {
+          if (state.kakuseiWin) { showRokkon(); handleBonusWin(state.kakuseiEye); }
+          else { state.phase = 'st'; setBanner('ハズレ…'); if (state.stGamesLeft <= 0) finishST(); }
+          return;
+        }
+        if (p.type === 'attack') {
+          state.attackIndex++; state.attackTotalMedals += p.reward.medals; state.attackResults.push(p.reward);
+          setBanner(`${p.presLabel}：${p.eye.name} → ${p.reward.label}`, p.pres);
+          log(`ATK${state.attackIndex}G[${p.presLabel}]: ${p.reward.label}`);
+          renderAttack();
+          if (state.attackIndex >= state.attackTotalGames) {
+            const added = Math.round(state.attackTotalMedals * 0.7 * 10) / 10;
+            addMedals(added);
+            const res = applyBonusTargetsFromKuro(rollKuro(Math.floor(state.attackTotalMedals / 10)), state.stMode !== 'normal' ? 10 : 0);
+            el.attackPanel.classList.add('hidden');
+            if (!checkEnding()) startNextST(null, false);
+            el.msgBox.textContent = `アタック終了 +${added.toFixed(1)}枚（対応${res.count}個）`;
+          }
+          return;
+        }
+        if (p.type === 'homura') {
+          const isFinal = state.homuraGamesLeft === 1;
+          state.homuraGamesLeft--;
+          if (p.eye.count >= 2 || (p.eye.count === 1 && (isFinal || Math.random() < 0.25))) {
+            const isUra = Math.random() < 0.054;
+            if (isUra) REEL_KEYS.forEach(k => { if (state.targets[k] >= 1) state.targets[k] = 2; });
+            startNextST(isUra ? 'urakageyuki' : 'shinkageyuki', false);
+            setBanner(`🔥 ${isUra ? '裏景之ST' : '真景之ST'}突入！`, 'purple'); return;
+          }
+          if (state.homuraGamesLeft <= 0) startNextST('kageyuki', false);
+          return;
+        }
+        if (p.type === 'st') {
+          if (p.eye.count > 0) {
+            if (p.remBefore <= 3) { state.phase = 'kakusei_reveal'; state.kakuseiWin = p.win; state.kakuseiEye = p.eye; }
+            else { state.phase = 'zencho'; state.zenchoWin = p.win; state.zenchoRevival = p.win && Math.random() < 0.1; state.zenchoLeft = p.win ? [2,3,4][Math.floor(Math.random()*3)] : [2,3,3,4][Math.floor(Math.random()*4)]; state.zenchoTriggerEye = p.eye; }
+          } else if (state.stGamesLeft <= 0) finishST();
+          return;
+        }
+        if (p.type === 'zencho') {
+          if (p.eye.count > 0) {
+            if (!state.zenchoWin && p.win) { state.zenchoWin = true; state.zenchoRevival = Math.random() < 0.1; state.zenchoTriggerEye = p.eye; }
+            else if (state.zenchoWin) REEL_KEYS.forEach(k => { if (p.eye[k] && state.targets[k] >= 1) state.promotedSuperKeys.add(k); });
+          }
+          state.zenchoLeft--;
+          if (state.zenchoLeft <= 0) {
+            if (state.zenchoWin && !state.zenchoRevival) { showRokkon(); handleBonusWin(state.zenchoTriggerEye); }
+            else if (state.zenchoWin && state.zenchoRevival) { state.phase = 'st'; state.waitingRevival = true; setBanner('ハズレ…'); }
+            else { state.phase = 'st'; setBanner('ハズレ…'); if (state.stGamesLeft <= 0) finishST(); }
+          }
+        }
+      }
+
+      function finishST() {
+        stopAuto(); state.phase = 'end'; el.leverBtn.disabled = true;
+        el.endSummary.textContent = `獲得枚数: ${state.medals.toFixed(1)}枚 / ST回数: ${state.stCount}回`;
+        el.endModal.classList.add('open');
+      }
+
+      function resetGame() {
+        stopAuto();
+        Object.assign(state, {
+          phase: 'st', stMode: 'normal', stGamesLeft: 25, stCount: 1, medals: 110.0,
+          kuroPoints: 7, lastMilestones: 2, nextEndingThreshold: 2240, madnessEpisodeUsed: false,
+          spinning: false, stopped: [true,true,true], stoppedCount: 0, pending: null,
+          zenchoLeft: 0, zenchoWin: false, zenchoRevival: false, waitingRevival: false,
+          attackResults: [], attackTotalMedals: 0
+        });
+        state.promotedSuperKeys.clear();
+        el.endModal.classList.remove('open'); el.attackPanel.classList.add('hidden'); el.leverBtn.disabled = false; el.logBox.innerHTML = '';
+        assignInitialTargets();
+      }
+
+      function updateUI() {
+        el.modeVal.textContent = state.stMode === 'normal' ? '通常ST' : state.stMode === 'kageyuki' ? '景之ST' : state.stMode === 'shinkageyuki' ? '真景之ST' : '裏景之ST';
+        el.stCountVal.textContent = `${state.stCount}回`;
+        el.medalsVal.textContent = `${state.medals.toFixed(1)}枚`;
+        el.kuroVal.textContent = state.kuroPoints;
+        el.kuroBonusVal.textContent = `到達+${state.lastMilestones}`;
+        if (state.phase === 'attack') { el.gamesLabel.textContent = 'アタック'; el.gamesVal.textContent = `${Math.max(0, state.attackTotalGames - state.attackIndex)}G`; }
+        else if (state.phase === 'homura') { el.gamesLabel.textContent = '復讐の焔'; el.gamesVal.textContent = `${state.homuraGamesLeft}G`; }
+        else { el.gamesLabel.textContent = state.stGamesLeft <= 3 ? '覚醒' : '共闘'; el.gamesVal.textContent = `${state.stGamesLeft}G`; }
+        let c = 0;
+        REEL_KEYS.forEach((k, i) => {
+          const v = state.targets[k]; if (v >= 1) c++;
+          el.eyeBadges[i].className = 'eye-badge' + (v === 2 ? ' super' : v === 1 ? ' match' : '');
+          el.eyeStates[i].textContent = v === 2 ? '超対応' : v === 1 ? '対応' : '非対応';
+        });
+        el.targetSummary.textContent = `対応: ${c}個`;
+      }
+
+      function toggleAuto() {
+        if (state.auto) { stopAuto(); return; }
+        state.auto = true; el.autoBtn.classList.add('active'); el.autoBtn.innerHTML = 'オート<br>ON';
+        state.autoTimer = setInterval(() => {
+          if (!state.auto || state.phase === 'end') { stopAuto(); return; }
+          if (!state.spinning) onLever(); else { const idx = state.stopped.findIndex(s => !s); if (idx !== -1) onStop(idx); }
+        }, 160);
+      }
+      function stopAuto() { clearInterval(state.autoTimer); state.auto = false; el.autoBtn.classList.remove('active'); el.autoBtn.innerHTML = 'オート<br>OFF'; }
+
+      el.leverBtn.onclick = onLever;
+      el.stopBtns.forEach((b, i) => b.onclick = () => onStop(i));
+      el.autoBtn.onclick = toggleAuto;
+      el.resetBtn.onclick = resetGame;
+      el.replayBtn.onclick = resetGame;
+      el.soundBtn.onclick = () => { soundOn = !soundOn; el.soundBtn.textContent = soundOn ? '🔊 音ON' : '🔇 音OFF'; };
+      window.addEventListener('keydown', e => {
+        if (state.phase === 'end') return;
+        if (e.code === 'Space') { e.preventDefault(); if (!state.spinning) onLever(); else { const idx = state.stopped.findIndex(s => !s); if (idx !== -1) onStop(idx); } }
+        else if (e.key === '1') onStop(0); else if (e.key === '2') onStop(1); else if (e.key === '3') onStop(2);
+      });
+
+      resetGame();
+    })();
+  </script>
+</body>
+</html>
